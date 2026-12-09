@@ -1,0 +1,9 @@
+target/
+data/
+.classpath
+.project
+.settings/
+.factorypath
+*.iml
+.idea/
+*.log
