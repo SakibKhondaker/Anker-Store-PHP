@@ -126,7 +126,7 @@ render_header('Checkout — Anker Store');
                     <strong><?= h($it['name']) ?></strong>
                     <div style="font-size:0.82rem; color:var(--muted);">Qty: <?= (int) $it['quantity'] ?> × <?= format_price((float) $it['price']) ?></div>
                 </div>
-                <strong><?= format_price((float) $it['price'] * (int) $it['quantity']) ?></strong>
+                <strong class="nowrap"><?= format_price((float) $it['price'] * (int) $it['quantity']) ?></strong>
             </div>
         <?php endforeach; ?>
         <div style="display:flex; justify-content:space-between; padding-top:16px; font-size:1.15rem; font-weight:800;">

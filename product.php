@@ -76,7 +76,7 @@ render_header($product['name'] . ' — Anker Store');
                 <span class="price" style="font-size:1.65rem;"><?= format_price((float) $product['price']) ?></span>
                 <?php $stock = (int) $product['stock']; ?>
                 <span class="stock-pill <?= $stock > 0 ? 'stock-in' : 'stock-out' ?>">
-                    <?= $stock > 0 ? $stock . ' available' : 'Out of stock' ?>
+                    <?= $stock > 0 ? 'In stock' : 'Out of stock' ?>
                 </span>
                 <?php if ($avgRating !== null): ?>
                     <span style="color:var(--muted); font-size:0.9rem;">
@@ -87,7 +87,7 @@ render_header($product['name'] . ' — Anker Store');
 
             <p style="color:var(--muted); margin-bottom:16px;"><?= h($product['description']) ?></p>
 
-            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:20px;">
+            <div style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:20px;">
                 <strong style="font-size:0.84rem; text-transform:uppercase; color:var(--muted);">Key Specs</strong>
                 <div style="margin-top:4px; font-weight:600;"><?= h($product['specs']) ?></div>
             </div>
@@ -99,7 +99,7 @@ render_header($product['name'] . ' — Anker Store');
 
                 <div class="form-group" style="margin-bottom:0; width:110px;">
                     <label for="qty">Quantity</label>
-                    <input id="qty" type="number" name="quantity" value="1" min="1" max="<?= max(1, $stock) ?>">
+                    <input id="qty" type="number" name="quantity" value="1" min="1">
                 </div>
 
                 <button type="submit" class="btn btn-primary" <?= $stock <= 0 ? 'disabled' : '' ?>>

@@ -81,7 +81,7 @@ render_header('Anker Store — Fast Charging & Audio');
             <?php foreach ($products as $p): ?>
                 <?php
                 $stock = (int) $p['stock'];
-                $stockClass = $stock <= 0 ? 'stock-out' : ($stock <= 15 ? 'stock-low' : 'stock-in');
+                $stockClass = $stock <= 0 ? 'stock-out' : 'stock-in';
                 $stockLabel = $stock <= 0 ? 'Out of stock' : 'In stock';
                 ?>
                 <article class="product-card">

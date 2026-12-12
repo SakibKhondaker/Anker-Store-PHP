@@ -69,11 +69,11 @@ render_header('Invoice ' . $order['invoice_no'] . ' — Anker Store');
     </div>
 
     <div class="form-row" style="margin-bottom:20px;">
-        <div style="background:#f8fafc; padding:14px; border-radius:10px; border:1px solid var(--border);">
+        <div style="background:var(--bg); padding:14px; border-radius:10px; border:1px solid var(--border);">
             <strong style="font-size:0.8rem; color:var(--muted); text-transform:uppercase;">Shipping Address</strong>
             <p style="margin-top:4px;"><?= h($order['shipping_address']) ?></p>
         </div>
-        <div style="background:#f8fafc; padding:14px; border-radius:10px; border:1px solid var(--border);">
+        <div style="background:var(--bg); padding:14px; border-radius:10px; border:1px solid var(--border);">
             <strong style="font-size:0.8rem; color:var(--muted); text-transform:uppercase;">Payment Details</strong>
             <p style="margin-top:4px;"><?= h($order['payment_method']) ?> • Status: <strong><?= h($order['payment_status']) ?></strong></p>
         </div>

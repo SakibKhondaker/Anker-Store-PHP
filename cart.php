@@ -47,12 +47,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $del->execute([$cartItemId, $user['id']]);
             set_flash('info', 'Item removed from cart.');
         } else {
-            $upd = $pdo->prepare(
-                'UPDATE cart_items SET quantity = MIN(?, (SELECT stock FROM products WHERE id = cart_items.product_id))
-                 WHERE id = ? AND user_id = ?'
+            $check = $pdo->prepare(
+                'SELECT ci.id, p.stock
+                 FROM cart_items ci
+                 JOIN products p ON p.id = ci.product_id
+                 WHERE ci.id = ? AND ci.user_id = ?'
             );
-            $upd->execute([$qty, $cartItemId, $user['id']]);
-            set_flash('success', 'Cart updated.');
+            $check->execute([$cartItemId, $user['id']]);
+            $row = $check->fetch();
+
+            if ($row) {
+                $stock = (int) $row['stock'];
+                if ($stock <= 0) {
+                    $pdo->prepare('DELETE FROM cart_items WHERE id = ? AND user_id = ?')->execute([$cartItemId, $user['id']]);
+                    set_flash('error', 'This product is currently out of stock and was removed from your cart.');
+                } else {
+                    $newQty = min($qty, $stock);
+                    $upd = $pdo->prepare('UPDATE cart_items SET quantity = ? WHERE id = ? AND user_id = ?');
+                    $upd->bindValue(1, $newQty, PDO::PARAM_INT);
+                    $upd->bindValue(2, $cartItemId, PDO::PARAM_INT);
+                    $upd->bindValue(3, (int) $user['id'], PDO::PARAM_INT);
+                    $upd->execute();
+
+                    if ($qty > $stock) {
+                        set_flash('warning', 'Requested quantity exceeds current availability; adjusted to maximum available.');
+                    } else {
+                        set_flash('success', 'Cart updated.');
+                    }
+                }
+            }
         }
         header('Location: /cart.php');
         exit;
@@ -112,20 +135,20 @@ render_header('Shopping Cart — Anker Store');
                                 <a href="/product.php?id=<?= (int) $item['product_id'] ?>" style="font-weight:700;">
                                     <?= h($item['name']) ?>
                                 </a>
-                                <div style="font-size:0.8rem; color:var(--muted);"><?= h($item['sku']) ?> • Stock: <?= (int) $item['stock'] ?></div>
+                                <div style="font-size:0.8rem; color:var(--muted);"><?= h($item['sku']) ?></div>
                             </td>
-                            <td><?= format_price((float) $item['price']) ?></td>
+                            <td class="nowrap"><?= format_price((float) $item['price']) ?></td>
                             <td>
                                 <form method="post" action="/cart.php" style="display:flex; gap:6px; align-items:center;">
                                     <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
                                     <input type="hidden" name="action" value="update">
                                     <input type="hidden" name="cart_item_id" value="<?= (int) $item['cart_item_id'] ?>">
-                                    <input type="number" name="quantity" value="<?= (int) $item['quantity'] ?>" min="1" max="<?= max(1, (int) $item['stock']) ?>"
-                                           style="width:72px; padding:6px 8px; border:1px solid var(--border); border-radius:7px;">
+                                    <input type="number" name="quantity" value="<?= (int) $item['quantity'] ?>" min="1"
+                                           class="inline-input" style="width:72px;">
                                     <button type="submit" class="btn btn-outline btn-sm">Update</button>
                                 </form>
                             </td>
-                            <td><strong><?= format_price($lineTotal) ?></strong></td>
+                            <td class="nowrap"><strong><?= format_price($lineTotal) ?></strong></td>
                             <td>
                                 <form method="post" action="/cart.php">
                                     <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
