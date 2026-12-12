@@ -114,3 +114,32 @@ function format_price(float $amount): string
         : number_format($amount, 2);
     return $formatted . ' BDT';
 }
+
+/**
+ * Theme state using both PHP Session and Cookie ('light' | 'dark').
+ */
+function current_theme(): string
+{
+    $allowed = ['light', 'dark'];
+    if (!empty($_SESSION['theme']) && in_array($_SESSION['theme'], $allowed, true)) {
+        return $_SESSION['theme'];
+    }
+    if (!empty($_COOKIE['theme']) && in_array($_COOKIE['theme'], $allowed, true)) {
+        $_SESSION['theme'] = $_COOKIE['theme'];
+        return $_COOKIE['theme'];
+    }
+    $_SESSION['theme'] = 'light';
+    return 'light';
+}
+
+function set_theme(string $theme): void
+{
+    $normalized = ($theme === 'dark') ? 'dark' : 'light';
+    $_SESSION['theme'] = $normalized;
+    setcookie('theme', $normalized, [
+        'expires'  => time() + (86400 * 30),
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}

@@ -82,12 +82,16 @@ function render_product_visual(string $iconType, string $accent = '#00A9E0', str
 function render_header(string $title = 'Anker Store'): void
 {
     $user = current_user();
-    $cartTotal = cart_count();
+    $isAdmin = $user !== null && $user['role'] === 'ADMIN';
+    $cartTotal = $isAdmin ? 0 : cart_count();
     $flash = get_flash();
-    $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $theme = current_theme();
+    $nextTheme = $theme === 'dark' ? 'light' : 'dark';
+    $currentUri = (string) ($_SERVER['REQUEST_URI'] ?? '/index.php');
+    $currentPath = parse_url($currentUri, PHP_URL_PATH) ?: '/';
     ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="<?= h($theme) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -104,14 +108,15 @@ function render_header(string $title = 'Anker Store'): void
         <nav class="nav-links">
             <a href="/index.php" class="<?= $currentPath === '/' || $currentPath === '/index.php' ? 'active' : '' ?>">Shop</a>
             <?php if ($user): ?>
-                <a href="/orders.php" class="<?= str_starts_with($currentPath, '/order') ? 'active' : '' ?>">Orders</a>
-                <a href="/cart.php" class="cart-link <?= $currentPath === '/cart.php' ? 'active' : '' ?>">
-                    Cart
-                    <?php if ($cartTotal > 0): ?>
-                        <span class="cart-badge"><?= $cartTotal ?></span>
-                    <?php endif; ?>
-                </a>
-                <?php if ($user['role'] === 'ADMIN'): ?>
+                <?php if (!$isAdmin): ?>
+                    <a href="/orders.php" class="<?= str_starts_with($currentPath, '/order') ? 'active' : '' ?>">Orders</a>
+                    <a href="/cart.php" class="cart-link <?= $currentPath === '/cart.php' ? 'active' : '' ?>">
+                        Cart
+                        <?php if ($cartTotal > 0): ?>
+                            <span class="cart-badge"><?= $cartTotal ?></span>
+                        <?php endif; ?>
+                    </a>
+                <?php else: ?>
                     <a href="/admin/products.php" class="<?= str_starts_with($currentPath, '/admin') ? 'active' : '' ?>">Admin</a>
                 <?php endif; ?>
                 <a href="/logout.php" class="btn btn-outline btn-sm">Logout</a>
@@ -119,6 +124,14 @@ function render_header(string $title = 'Anker Store'): void
                 <a href="/login.php" class="<?= $currentPath === '/login.php' ? 'active' : '' ?>">Sign In</a>
                 <a href="/register.php" class="btn btn-primary btn-sm">Sign Up</a>
             <?php endif; ?>
+
+            <form method="post" action="/theme.php" class="theme-form">
+                <input type="hidden" name="mode" value="<?= h($nextTheme) ?>">
+                <input type="hidden" name="redirect" value="<?= h($currentUri) ?>">
+                <button type="submit" class="theme-toggle" title="Switch to <?= h(ucfirst($nextTheme)) ?> mode">
+                    <?= $theme === 'dark' ? '☀ Light' : '🌙 Dark' ?>
+                </button>
+            </form>
         </nav>
     </div>
 </header>
@@ -134,6 +147,7 @@ function render_header(string $title = 'Anker Store'): void
 
 function render_footer(): void
 {
+    $isAdmin = is_admin();
     ?>
 </main>
 
@@ -144,8 +158,13 @@ function render_footer(): void
         </div>
         <div class="footer-links">
             <a href="/index.php">Shop</a>
-            <a href="/cart.php">Cart</a>
-            <a href="/orders.php">Orders</a>
+            <?php if (!$isAdmin): ?>
+                <a href="/cart.php">Cart</a>
+                <a href="/orders.php">Orders</a>
+            <?php else: ?>
+                <a href="/admin/products.php">Admin Products</a>
+                <a href="/admin/orders.php">Admin Orders</a>
+            <?php endif; ?>
             <a href="/login.php">Account</a>
         </div>
     </div>
