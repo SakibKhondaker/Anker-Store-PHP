@@ -20,16 +20,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $specs = trim((string) ($_POST['specs'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
         $iconType = (string) ($_POST['icon_type'] ?? 'powerbank');
+        $imageUrl = '';
+        $uploadError = '';
 
-        if ($name === '' || $sku === '' || $price <= 0) {
+        // Handle optional product picture upload
+        if (!empty($_FILES['product_image']) && ($_FILES['product_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $file = $_FILES['product_image'];
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                $uploadError = 'Image upload failed (error code ' . (int) $file['error'] . ').';
+            } elseif ($file['size'] > 5 * 1024 * 1024) {
+                $uploadError = 'Product image must be smaller than 5 MB.';
+            } else {
+                $ext = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+                $allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $mime = (string) $finfo->file($file['tmp_name']);
+                $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+                if (!in_array($ext, $allowedExts, true) || !in_array($mime, $allowedMimes, true)) {
+                    $uploadError = 'Please upload a valid JPG, PNG, WEBP, or GIF image.';
+                } else {
+                    $imgDir = __DIR__ . '/../assets/img';
+                    if (!is_dir($imgDir)) {
+                        mkdir($imgDir, 0775, true);
+                    }
+                    $safeBase = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $sku ?: $name), '-'));
+                    $fileName = 'prod-' . ($safeBase ?: 'item') . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+                    $destPath = $imgDir . '/' . $fileName;
+                    if (move_uploaded_file($file['tmp_name'], $destPath)) {
+                        $imageUrl = '/assets/img/' . $fileName;
+                    } else {
+                        $uploadError = 'Could not save uploaded image file.';
+                    }
+                }
+            }
+        }
+
+        if ($uploadError !== '') {
+            set_flash('error', $uploadError);
+        } elseif ($name === '' || $sku === '' || $price <= 0) {
             set_flash('error', 'Name, SKU, and a positive price are required.');
         } else {
             try {
                 $ins = $pdo->prepare(
-                    'INSERT INTO products (category_id, name, sku, description, price, stock, badge, specs, accent_color, icon_type)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO products (category_id, name, sku, description, price, stock, badge, specs, accent_color, icon_type, image_url)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
-                $ins->execute([$categoryId, $name, $sku, $description, $price, $stock, $badge, $specs, '#00A9E0', $iconType]);
+                $ins->execute([$categoryId, $name, $sku, $description, $price, $stock, $badge, $specs, '#00A9E0', $iconType, $imageUrl]);
                 set_flash('success', 'Product "' . $name . '" added to catalog.');
             } catch (PDOException $e) {
                 set_flash('error', 'Could not add product (SKU may already exist).');
@@ -118,13 +155,17 @@ render_header('Admin Products — Anker Store');
 <div class="detail-grid" style="margin-bottom:22px;">
     <div class="panel" style="margin-bottom:0;">
         <h3>Add New Product</h3>
-        <form method="post" action="/admin/products.php">
+        <form method="post" action="/admin/products.php" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
             <input type="hidden" name="action" value="add_product">
 
             <div class="form-group">
                 <label>Product Name</label>
                 <input type="text" name="name" required placeholder="Anker 737 PowerCore 24K">
+            </div>
+            <div class="form-group">
+                <label for="product_image">Product Picture (JPG, PNG, WEBP)</label>
+                <input id="product_image" type="file" name="product_image" accept="image/png,image/jpeg,image/webp,image/gif">
             </div>
             <div class="form-row">
                 <div class="form-group">
@@ -186,14 +227,14 @@ render_header('Admin Products — Anker Store');
             <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
             <input type="hidden" name="action" value="add_category">
             <input type="text" name="cat_name" required placeholder="e.g. Solar Generators"
-                   style="flex:1; padding:10px 12px; border:1px solid var(--border); border-radius:9px;">
+                   class="inline-input" style="flex:1; padding:10px 12px; border-radius:9px;">
             <button type="submit" class="btn btn-dark btn-sm">Add</button>
         </form>
 
         <h3>Active Categories</h3>
         <ul style="list-style:none; display:flex; flex-direction:column; gap:8px;">
             <?php foreach ($categories as $c): ?>
-                <li style="padding:10px 12px; background:#f8fafc; border:1px solid var(--border); border-radius:8px; display:flex; justify-content:space-between;">
+                <li class="cat-row">
                     <strong><?= h($c['name']) ?></strong>
                     <span style="color:var(--muted); font-size:0.84rem;">/<?= h($c['slug']) ?></span>
                 </li>
@@ -208,6 +249,7 @@ render_header('Admin Products — Anker Store');
         <table>
             <thead>
                 <tr>
+                    <th>Photo</th>
                     <th>SKU</th>
                     <th>Product</th>
                     <th>Category</th>
@@ -218,6 +260,13 @@ render_header('Admin Products — Anker Store');
             <tbody>
                 <?php foreach ($products as $p): ?>
                     <tr>
+                        <td>
+                            <?php if (!empty($p['image_url'])): ?>
+                                <img src="<?= h($p['image_url']) ?>" alt="<?= h($p['name']) ?>" class="admin-thumb">
+                            <?php else: ?>
+                                <span class="admin-thumb-placeholder">No photo</span>
+                            <?php endif; ?>
+                        </td>
                         <td><code><?= h($p['sku']) ?></code></td>
                         <td><strong><?= h($p['name']) ?></strong></td>
                         <td><?= h($p['category_name']) ?></td>
@@ -226,10 +275,8 @@ render_header('Admin Products — Anker Store');
                                 <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
                                 <input type="hidden" name="action" value="update_stock">
                                 <input type="hidden" name="product_id" value="<?= (int) $p['id'] ?>">
-                                <input type="number" step="0.01" name="price" value="<?= h((string) $p['price']) ?>"
-                                       style="width:88px; padding:5px 8px; border:1px solid var(--border); border-radius:6px;">
-                                <input type="number" name="stock" value="<?= (int) $p['stock'] ?>"
-                                       style="width:68px; padding:5px 8px; border:1px solid var(--border); border-radius:6px;">
+                                <input type="number" step="0.01" name="price" value="<?= h((string) $p['price']) ?>" class="inline-input" style="width:92px;">
+                                <input type="number" name="stock" value="<?= (int) $p['stock'] ?>" class="inline-input" style="width:68px;">
                                 <button type="submit" class="btn btn-outline btn-sm">Save</button>
                             </form>
                         </td>
